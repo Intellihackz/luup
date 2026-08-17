@@ -1,6 +1,6 @@
-# luup
+# luuup
 
-Landing page for luup, a multichain platform for deploying autonomous agents that manage your defi positions.
+Landing page for luuup, a multichain platform for deploying autonomous agents that manage your defi positions.
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS, and shadcn/ui.
 

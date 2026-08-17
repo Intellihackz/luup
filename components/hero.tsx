@@ -24,7 +24,7 @@ export function Hero() {
         </Badge>
 
         <h1 className="bg-gradient-to-b from-foreground to-foreground/60 bg-clip-text font-heading text-7xl font-semibold tracking-tight text-balance text-transparent sm:text-8xl">
-          luup
+          luuup
         </h1>
 
         <p className="text-xl font-medium text-balance sm:text-2xl">

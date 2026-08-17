@@ -17,9 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "luup: agents that run your defi for you",
+  title: "luuup: agents that run your defi for you",
   description:
-    "luup lets you deploy autonomous agents that watch your defi positions and act the moment your conditions are met, across chains, without repeated sign-offs.",
+    "luuup lets you deploy autonomous agents that watch your defi positions and act the moment your conditions are met, across chains, without repeated sign-offs.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

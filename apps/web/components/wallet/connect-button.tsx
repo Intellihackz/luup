@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useWallet, type Wallet } from "@solana/wallet-adapter-react";
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { ChevronDownIcon, CopyIcon, LogOutIcon, WalletIcon } from "lucide-react";
@@ -24,16 +24,14 @@ function truncate(address: string) {
 }
 
 export function ConnectWalletButton() {
-  const { wallets, wallet, select, connect, disconnect, connecting, connected, publicKey } =
-    useWallet();
+  const { wallets, select, disconnect, connected, publicKey } = useWallet();
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (wallet && wallet.readyState === WalletReadyState.Installed && !connected && !connecting) {
-      connect().catch(() => {});
-    }
-  }, [wallet, connected, connecting, connect]);
-
+  // WalletProvider is mounted with autoConnect, which already connects
+  // whenever select() picks an installed wallet. A second manual connect()
+  // here raced it, and on any rejected/failed attempt it re-triggered itself
+  // every render (connecting flips back to false while wallet/connected
+  // stay put), looping the extension popup.
   const handlePick = useCallback(
     (w: Wallet) => {
       select(w.adapter.name);

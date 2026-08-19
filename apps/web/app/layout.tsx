@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <TooltipProvider>
           <WalletConnectionProvider>{children}</WalletConnectionProvider>
         </TooltipProvider>
+        <Analytics />
       </body>
     </html>
   );

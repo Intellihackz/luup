@@ -6,6 +6,7 @@ import "./globals.css";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WalletConnectionProvider } from "@/components/wallet/wallet-provider";
+import { XLayerWalletProvider } from "@/components/wallet/xlayer-wallet-provider";
 
 const chillax = localFont({
   src: "../public/fonts/chillax/Chillax-Variable.woff2",
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <TooltipProvider>
-          <WalletConnectionProvider>{children}</WalletConnectionProvider>
+          <WalletConnectionProvider>
+            <XLayerWalletProvider>{children}</XLayerWalletProvider>
+          </WalletConnectionProvider>
         </TooltipProvider>
         <Analytics />
       </body>

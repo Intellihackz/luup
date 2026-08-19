@@ -5,6 +5,7 @@ import type {
   AgentAction,
   AgentCondition,
   ConditionCheckResult,
+  ConditionContext,
   ExecutionContext,
   ExecutionResult,
 } from "../types";
@@ -18,8 +19,8 @@ const DEFAULT_RPC_URL =
 export class SolanaAdapter implements ChainAdapter {
   readonly chain = "solana" as const;
 
-  checkCondition(condition: AgentCondition): Promise<ConditionCheckResult> {
-    return checkCondition(condition);
+  checkCondition(condition: AgentCondition, context?: ConditionContext): Promise<ConditionCheckResult> {
+    return checkCondition(condition, context);
   }
 
   executeAction(action: AgentAction, context: ExecutionContext): Promise<ExecutionResult> {

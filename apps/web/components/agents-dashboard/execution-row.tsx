@@ -1,5 +1,6 @@
 import { CheckIcon, ClockIcon, XIcon } from "lucide-react";
 import type { executions } from "@luuup/db";
+import type { Chain } from "@luuup/chain-adapters";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -13,11 +14,18 @@ const STATUS_META = {
   skipped_unsupported: { label: "Unsupported", variant: "outline" as const, icon: ClockIcon },
 };
 
-function explorerUrl(signature: string) {
+function explorerUrl(chain: Chain, signature: string) {
+  if (chain === "xlayer") return `https://www.oklink.com/x-layer-testnet/tx/${signature}`;
   return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
 }
 
-export function ExecutionRow({ execution }: { execution: ExecutionRowData }) {
+export function ExecutionRow({
+  execution,
+  chain,
+}: {
+  execution: ExecutionRowData;
+  chain: Chain;
+}) {
   const meta = STATUS_META[execution.status];
   const Icon = meta.icon;
   const observed = execution.observedValue as Record<string, unknown> | null;
@@ -59,7 +67,7 @@ export function ExecutionRow({ execution }: { execution: ExecutionRowData }) {
 
       {execution.txSignature && (
         <a
-          href={explorerUrl(execution.txSignature)}
+          href={explorerUrl(chain, execution.txSignature)}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs underline underline-offset-2"

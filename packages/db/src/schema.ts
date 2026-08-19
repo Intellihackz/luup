@@ -10,13 +10,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-export const chainEnum = pgEnum("chain", ["solana"]);
+export const chainEnum = pgEnum("chain", ["solana", "xlayer", "xlayer-mainnet"]);
 
 export const conditionTypeEnum = pgEnum("condition_type", [
   "price",
   "wallet_balance",
   "health_ratio",
   "yield_rate",
+  "time",
 ]);
 
 export const actionTypeEnum = pgEnum("action_type", [
@@ -24,6 +25,7 @@ export const actionTypeEnum = pgEnum("action_type", [
   "repay",
   "rotate_yield",
   "top_up",
+  "send",
 ]);
 
 export const agentStatusEnum = pgEnum("agent_status", [

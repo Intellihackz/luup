@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, type DragEvent } from "react";
+import { useEffect, useRef, type DragEvent } from "react";
 import {
   Background,
   BackgroundVariant,
   Controls,
   ReactFlow,
+  ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeTypes,
+  type XYPosition,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
@@ -18,6 +21,7 @@ import type {
   ActionType,
   AgentAction,
   AgentCondition,
+  Chain,
   ConditionType,
   Protocol,
 } from "@luuup/chain-adapters";
@@ -69,7 +73,7 @@ const withActionEdges: Edge[] = [
   },
 ];
 
-function ensureActionNode(nodes: Node[], data: Record<string, unknown>): Node[] {
+function ensureActionNode(nodes: Node[], data: Record<string, unknown>, position?: XYPosition): Node[] {
   if (nodes.some((n) => n.id === "action")) return nodes;
   const shifted = nodes.map((n) =>
     n.id === "add-step" ? { ...n, position: { x: n.position.x, y: n.position.y + 200 } } : n
@@ -79,7 +83,7 @@ function ensureActionNode(nodes: Node[], data: Record<string, unknown>): Node[] 
     {
       id: "action",
       type: "action",
-      position: { x: CANVAS_START_X, y: 220 },
+      position: position ?? { x: CANVAS_START_X, y: 220 },
       data,
       dragHandle: ".drag-handle",
     },
@@ -87,6 +91,7 @@ function ensureActionNode(nodes: Node[], data: Record<string, unknown>): Node[] 
 }
 
 interface FlowEditorProps {
+  chain: Chain;
   condition: AgentCondition | null;
   onConditionChange: (condition: AgentCondition) => void;
   action: AgentAction | null;
@@ -100,7 +105,8 @@ interface FlowEditorProps {
   onIntegrationDrop: (kind: PaletteKind, type: string, protocol?: Protocol) => void;
 }
 
-export function FlowEditor({
+function FlowEditorInner({
+  chain,
   condition,
   onConditionChange,
   action,
@@ -115,6 +121,11 @@ export function FlowEditor({
 }: FlowEditorProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(conditionOnlyEdges);
+  const { screenToFlowPosition } = useReactFlow();
+  // Set synchronously in handleDrop, read once by the node-sync effect below
+  // when it creates the action node — a ref (not state) so the drop itself
+  // doesn't trigger an extra render.
+  const pendingDropPosition = useRef<XYPosition | null>(null);
 
   const actionNodeExists = nodes.some((n) => n.id === "action");
 
@@ -125,19 +136,24 @@ export function FlowEditor({
   useEffect(() => {
     const actionData = {
       action,
+      chain,
       onChange: onActionChange,
       pendingType: pendingActionType,
       pendingProtocol: pendingActionProtocol,
       onPendingTypeHandled: onPendingActionHandled,
     };
     setNodes((nds) => {
-      const next = action || pendingActionType ? ensureActionNode(nds, actionData) : nds;
+      const dropPosition = pendingDropPosition.current ?? undefined;
+      pendingDropPosition.current = null;
+      const next =
+        action || pendingActionType ? ensureActionNode(nds, actionData, dropPosition) : nds;
       return next.map((n) => {
         if (n.id === "condition") {
           return {
             ...n,
             data: {
               condition,
+              chain,
               defaultWalletAddress,
               onChange: onConditionChange,
               pendingType: pendingConditionType,
@@ -163,6 +179,7 @@ export function FlowEditor({
       });
     });
   }, [
+    chain,
     condition,
     action,
     defaultWalletAddress,
@@ -197,6 +214,9 @@ export function FlowEditor({
       type: string;
       protocol?: Protocol;
     };
+    if (kind === "action") {
+      pendingDropPosition.current = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    }
     onIntegrationDrop(kind, type, protocol);
   }
 
@@ -223,5 +243,16 @@ export function FlowEditor({
         <Controls showInteractive={false} />
       </ReactFlow>
     </div>
+  );
+}
+
+// screenToFlowPosition (needed to place a dropped action node exactly where
+// it was dropped, instead of a fixed spot) only works inside a
+// ReactFlowProvider.
+export function FlowEditor(props: FlowEditorProps) {
+  return (
+    <ReactFlowProvider>
+      <FlowEditorInner {...props} />
+    </ReactFlowProvider>
   );
 }

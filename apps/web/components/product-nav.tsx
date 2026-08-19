@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
 
-import { ConnectWalletButton } from "@/components/wallet/connect-button";
-import { useTokenBalances } from "@/lib/use-token-balances";
+import { XLayerConnectButton } from "@/components/wallet/xlayer-connect-button";
+import { useXLayerWallet } from "@/components/wallet/xlayer-wallet-provider";
+import { useXLayerBalances } from "@/lib/use-xlayer-balances";
 
 function BalancePill({ label, value }: { label: string; value: number | null }) {
   return (
@@ -15,8 +15,8 @@ function BalancePill({ label, value }: { label: string; value: number | null }) 
 }
 
 export function ProductNav() {
-  const { connected } = useWallet();
-  const { sol, usdc } = useTokenBalances();
+  const { connected } = useXLayerWallet();
+  const { okb, demoToken } = useXLayerBalances();
 
   return (
     <header className="border-b border-border">
@@ -30,11 +30,11 @@ export function ProductNav() {
         <nav className="flex items-center gap-2">
           {connected && (
             <div className="flex items-center gap-1.5">
-              <BalancePill label="SOL" value={sol} />
-              <BalancePill label="USDC" value={usdc} />
+              <BalancePill label="OKB" value={okb} />
+              <BalancePill label="WOKB" value={demoToken} />
             </div>
           )}
-          <ConnectWalletButton />
+          <XLayerConnectButton network="mainnet" />
         </nav>
       </div>
     </header>

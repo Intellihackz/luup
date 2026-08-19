@@ -8,13 +8,14 @@ import {
   ACTION_LABELS,
   CONDITION_ICONS,
   CONDITION_LABELS,
-  LIVE_CONDITION_TYPES,
-  PROTOCOLS,
   PROTOCOL_ICONS,
   PROTOCOL_LABELS,
+  isLiveConditionType,
   isLiveProtocolAction,
+  isLiveSendAction,
+  protocolsForChain,
 } from "@/lib/agent-ui";
-import type { ActionType, ConditionType, Protocol } from "@luuup/chain-adapters";
+import type { ActionType, Chain, ConditionType, Protocol } from "@luuup/chain-adapters";
 
 export type PaletteKind = "condition" | "action";
 
@@ -62,10 +63,12 @@ function PaletteItem({ kind, type, protocol, label, Icon, live, onSelect }: Pale
 }
 
 interface IntegrationsSidebarProps {
+  chain: Chain;
   onSelect: (kind: PaletteKind, type: string, protocol?: Protocol) => void;
 }
 
-export function IntegrationsSidebar({ onSelect }: IntegrationsSidebarProps) {
+export function IntegrationsSidebar({ chain, onSelect }: IntegrationsSidebarProps) {
+  const protocols = protocolsForChain(chain);
   return (
     <aside className="bg-card ring-1 ring-foreground/10 absolute top-3 left-3 bottom-3 z-10 flex w-64 flex-col gap-6 overflow-y-auto rounded-xl p-4 shadow-sm">
       <div>
@@ -80,7 +83,7 @@ export function IntegrationsSidebar({ onSelect }: IntegrationsSidebarProps) {
               type={type}
               label={CONDITION_LABELS[type]}
               Icon={CONDITION_ICONS[type]}
-              live={LIVE_CONDITION_TYPES.includes(type)}
+              live={isLiveConditionType(chain, type)}
               onSelect={onSelect}
             />
           ))}
@@ -92,7 +95,7 @@ export function IntegrationsSidebar({ onSelect }: IntegrationsSidebarProps) {
           Actions
         </h2>
         <div className="flex flex-col gap-4">
-          {PROTOCOLS.map((protocol) => {
+          {protocols.map((protocol) => {
             const ProtocolIcon = PROTOCOL_ICONS[protocol.id];
             return (
               <div key={protocol.id}>
@@ -117,6 +120,21 @@ export function IntegrationsSidebar({ onSelect }: IntegrationsSidebarProps) {
               </div>
             );
           })}
+          <div>
+            <div className="mb-1.5 flex items-center gap-1.5 px-0.5">
+              <span className="text-xs font-medium">General</span>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <PaletteItem
+                kind="action"
+                type="send"
+                label={ACTION_LABELS.send}
+                Icon={ACTION_ICONS.send}
+                live={isLiveSendAction(chain)}
+                onSelect={onSelect}
+              />
+            </div>
+          </div>
         </div>
       </div>
 

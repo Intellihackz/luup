@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useWallet } from "@solana/wallet-adapter-react";
 import { PlusIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -9,8 +8,7 @@ import { useAgents } from "@/lib/use-agents";
 import { AgentCard } from "@/components/agents-dashboard/agent-card";
 
 export default function AgentsPage() {
-  const { connected } = useWallet();
-  const { agents, loading } = useAgents();
+  const { agents, loading, connected, setStatus } = useAgents();
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
@@ -37,7 +35,7 @@ export default function AgentsPage() {
       {connected && agents.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
           {agents.map((agent) => (
-            <AgentCard key={agent.id} agent={agent} />
+            <AgentCard key={agent.id} agent={agent} onStatusChange={setStatus} />
           ))}
         </div>
       )}

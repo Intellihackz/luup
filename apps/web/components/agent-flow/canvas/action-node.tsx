@@ -9,18 +9,22 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   ACTION_ICONS,
   ACTION_LABELS,
-  PROTOCOLS,
   PROTOCOL_ICONS,
   PROTOCOL_LABELS,
   actionSummary,
   isLiveProtocolAction,
+  isLiveSendAction,
+  protocolsForChain,
 } from "@/lib/agent-ui";
-import type { ActionType, AgentAction, Protocol } from "@luuup/chain-adapters";
+import type { ActionType, AgentAction, Chain, Protocol } from "@luuup/chain-adapters";
 import { ComingSoonForm } from "@/components/agent-flow/coming-soon-form";
+import { RepayActionForm } from "@/components/agent-flow/action-forms/repay-form";
+import { SendActionForm } from "@/components/agent-flow/action-forms/send-form";
 import { SwapActionForm } from "@/components/agent-flow/action-forms/swap-form";
 
 export interface ActionNodeData extends Record<string, unknown> {
   action: AgentAction | null;
+  chain: Chain;
   onChange: (action: AgentAction) => void;
   pendingType: ActionType | null;
   pendingProtocol: Protocol | null;
@@ -28,12 +32,19 @@ export interface ActionNodeData extends Record<string, unknown> {
 }
 
 export function ActionNode({ data }: NodeProps) {
-  const { action, onChange, pendingType, pendingProtocol, onPendingTypeHandled } =
-    data as unknown as ActionNodeData;
+  const {
+    action = null,
+    chain = "solana",
+    onChange = () => {},
+    pendingType = null,
+    pendingProtocol = null,
+    onPendingTypeHandled = () => {},
+  } = data as unknown as ActionNodeData;
+  const protocols = protocolsForChain(chain);
   const [open, setOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<ActionType | null>(action?.type ?? null);
   const [selectedProtocol, setSelectedProtocol] = useState<Protocol | null>(
-    action?.protocol ?? null
+    (action && "protocol" in action ? action.protocol : null)
   );
 
   // See condition-node.tsx: pendingType is a render-time override from the
@@ -53,7 +64,7 @@ export function ActionNode({ data }: NodeProps) {
     if (pendingType) onPendingTypeHandled();
   }
 
-  function pickType(type: ActionType, protocol: Protocol) {
+  function pickType(type: ActionType, protocol: Protocol | null) {
     setSelectedType(type);
     setSelectedProtocol(protocol);
   }
@@ -67,7 +78,7 @@ export function ActionNode({ data }: NodeProps) {
 
   function handleOpen() {
     setSelectedType(action?.type ?? null);
-    setSelectedProtocol(action?.protocol ?? null);
+    setSelectedProtocol((action && "protocol" in action ? action.protocol : null));
     setOpen(true);
   }
 
@@ -108,11 +119,16 @@ export function ActionNode({ data }: NodeProps) {
       <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Take an action</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              Take an action
+              <Badge variant="outline" className="capitalize">
+                {chain}
+              </Badge>
+            </DialogTitle>
           </DialogHeader>
           {!activeType && (
             <div className="flex flex-col gap-4">
-              {PROTOCOLS.map((protocol) => {
+              {protocols.map((protocol) => {
                 const ProtocolIcon = PROTOCOL_ICONS[protocol.id];
                 return (
                   <div key={protocol.id}>
@@ -148,17 +164,62 @@ export function ActionNode({ data }: NodeProps) {
                   </div>
                 );
               })}
+              <div>
+                <div className="mb-1.5 flex items-center gap-1.5">
+                  <span className="text-xs font-medium">General</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {(() => {
+                    const TypeIcon = ACTION_ICONS.send;
+                    const live = isLiveSendAction(chain);
+                    return (
+                      <button
+                        type="button"
+                        disabled={!live}
+                        onClick={() => pickType("send", null)}
+                        className="border-border hover:bg-muted flex flex-col items-start gap-2 rounded-lg border p-3 text-left transition-colors disabled:opacity-50 disabled:hover:bg-transparent"
+                      >
+                        <TypeIcon className="size-4" />
+                        <span className="text-sm font-medium">{ACTION_LABELS.send}</span>
+                        {!live && (
+                          <Badge variant="outline" className="text-[10px]">
+                            Coming soon
+                          </Badge>
+                        )}
+                      </button>
+                    );
+                  })()}
+                </div>
+              </div>
             </div>
           )}
-          {activeType === "swap" && (
-            <SwapActionForm
-              initial={action?.type === "swap" ? action : undefined}
-              protocol={activeProtocol ?? "jupiter"}
+          {activeType === "send" && isLiveSendAction(chain) && (
+            <SendActionForm
+              initial={action?.type === "send" ? action : undefined}
               onConfirm={handleConfirm}
               onBack={clearType}
             />
           )}
-          {activeType && activeType !== "swap" && (
+          {activeType === "swap" && (
+            <SwapActionForm
+              initial={action?.type === "swap" ? action : undefined}
+              chain={chain}
+              protocol={activeProtocol ?? (chain !== "solana" ? "okx-dex" : "jupiter")}
+              onConfirm={handleConfirm}
+              onBack={clearType}
+            />
+          )}
+          {activeType === "repay" && chain !== "solana" && (
+            <RepayActionForm
+              initial={action?.type === "repay" ? action : undefined}
+              onConfirm={handleConfirm}
+              onBack={clearType}
+            />
+          )}
+          {activeType &&
+            activeType !== "swap" &&
+            !(activeType === "repay" && chain !== "solana") &&
+            !(activeType === "send" && isLiveSendAction(chain)) && (
             <ComingSoonForm
               label={ACTION_LABELS[activeType]}
               protocolName={activeProtocol ? PROTOCOL_LABELS[activeProtocol] : undefined}

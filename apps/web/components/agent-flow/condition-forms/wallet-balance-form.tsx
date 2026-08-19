@@ -12,11 +12,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { KNOWN_TOKENS, findToken, fromBaseUnits, toBaseUnits } from "@/lib/tokens";
-import type { ComparatorOp, WalletBalanceCondition } from "@luuup/chain-adapters";
+import * as solanaTokens from "@/lib/tokens";
+import * as xlayerTokens from "@/lib/xlayer/tokens";
+import type { Chain, ComparatorOp, TokenRef, WalletBalanceCondition } from "@luuup/chain-adapters";
+
+interface TokenModule {
+  KNOWN_TOKENS: TokenRef[];
+  findToken: (symbol: string) => TokenRef;
+  fromBaseUnits: (amount: string, decimals: number) => string;
+  toBaseUnits: (amount: string, decimals: number) => string;
+}
+
+const CHAIN_TOKEN_MODULES: Record<Chain, TokenModule> = {
+  solana: solanaTokens,
+  xlayer: xlayerTokens,
+  "xlayer-mainnet": xlayerTokens,
+};
 
 interface WalletBalanceConditionFormProps {
   initial?: WalletBalanceCondition;
+  chain: Chain;
   defaultWalletAddress: string;
   onConfirm: (condition: WalletBalanceCondition) => void;
   onBack: () => void;
@@ -24,11 +39,13 @@ interface WalletBalanceConditionFormProps {
 
 export function WalletBalanceConditionForm({
   initial,
+  chain,
   defaultWalletAddress,
   onConfirm,
   onBack,
 }: WalletBalanceConditionFormProps) {
-  const [symbol, setSymbol] = useState(initial?.token.symbol ?? "SOL");
+  const { KNOWN_TOKENS, findToken, fromBaseUnits, toBaseUnits } = CHAIN_TOKEN_MODULES[chain];
+  const [symbol, setSymbol] = useState(initial?.token.symbol ?? KNOWN_TOKENS[0]?.symbol ?? "");
   const [comparator, setComparator] = useState<ComparatorOp>(
     initial?.comparator ?? "below"
   );

@@ -12,21 +12,36 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { KNOWN_TOKENS, findToken } from "@/lib/tokens";
-import type { ComparatorOp, PriceCondition } from "@luuup/chain-adapters";
+import * as solanaTokens from "@/lib/tokens";
+import * as xlayerTokens from "@/lib/xlayer/tokens";
+import type { Chain, ComparatorOp, PriceCondition, TokenRef } from "@luuup/chain-adapters";
+
+interface TokenModule {
+  KNOWN_TOKENS: TokenRef[];
+  findToken: (symbol: string) => TokenRef;
+}
+
+const CHAIN_TOKEN_MODULES: Record<Chain, TokenModule> = {
+  solana: solanaTokens,
+  xlayer: xlayerTokens,
+  "xlayer-mainnet": xlayerTokens,
+};
 
 interface PriceConditionFormProps {
   initial?: PriceCondition;
+  chain: Chain;
   onConfirm: (condition: PriceCondition) => void;
   onBack: () => void;
 }
 
 export function PriceConditionForm({
   initial,
+  chain,
   onConfirm,
   onBack,
 }: PriceConditionFormProps) {
-  const [symbol, setSymbol] = useState(initial?.token.symbol ?? "SOL");
+  const { KNOWN_TOKENS, findToken } = CHAIN_TOKEN_MODULES[chain];
+  const [symbol, setSymbol] = useState(initial?.token.symbol ?? KNOWN_TOKENS[0]?.symbol ?? "");
   const [comparator, setComparator] = useState<ComparatorOp>(
     initial?.comparator ?? "below"
   );

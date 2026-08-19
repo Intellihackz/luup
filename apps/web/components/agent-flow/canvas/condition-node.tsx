@@ -9,16 +9,19 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   CONDITION_ICONS,
   CONDITION_LABELS,
-  LIVE_CONDITION_TYPES,
   conditionSummary,
+  isLiveConditionType,
 } from "@/lib/agent-ui";
-import type { AgentCondition, ConditionType } from "@luuup/chain-adapters";
+import type { AgentCondition, Chain, ConditionType } from "@luuup/chain-adapters";
 import { ComingSoonForm } from "@/components/agent-flow/coming-soon-form";
+import { HealthRatioConditionForm } from "@/components/agent-flow/condition-forms/health-ratio-form";
 import { PriceConditionForm } from "@/components/agent-flow/condition-forms/price-form";
+import { TimeConditionForm } from "@/components/agent-flow/condition-forms/time-form";
 import { WalletBalanceConditionForm } from "@/components/agent-flow/condition-forms/wallet-balance-form";
 
 export interface ConditionNodeData extends Record<string, unknown> {
   condition: AgentCondition | null;
+  chain: Chain;
   defaultWalletAddress: string;
   onChange: (condition: AgentCondition) => void;
   pendingType: ConditionType | null;
@@ -26,8 +29,14 @@ export interface ConditionNodeData extends Record<string, unknown> {
 }
 
 export function ConditionNode({ data }: NodeProps) {
-  const { condition, defaultWalletAddress, onChange, pendingType, onPendingTypeHandled } =
-    data as unknown as ConditionNodeData;
+  const {
+    condition = null,
+    chain = "solana",
+    defaultWalletAddress = "",
+    onChange = () => {},
+    pendingType = null,
+    onPendingTypeHandled = () => {},
+  } = data as unknown as ConditionNodeData;
   const [open, setOpen] = useState(false);
   const [selectedType, setSelectedType] = useState<ConditionType | null>(
     condition?.type ?? null
@@ -93,13 +102,18 @@ export function ConditionNode({ data }: NodeProps) {
       <Dialog open={dialogOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Watch a condition</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              Watch a condition
+              <Badge variant="outline" className="capitalize">
+                {chain}
+              </Badge>
+            </DialogTitle>
           </DialogHeader>
           {!activeType && (
             <div className="grid grid-cols-2 gap-2">
               {(Object.keys(CONDITION_LABELS) as ConditionType[]).map((type) => {
                 const TypeIcon = CONDITION_ICONS[type];
-                const live = LIVE_CONDITION_TYPES.includes(type);
+                const live = isLiveConditionType(chain, type);
                 return (
                   <button
                     key={type}
@@ -123,6 +137,7 @@ export function ConditionNode({ data }: NodeProps) {
           {activeType === "price" && (
             <PriceConditionForm
               initial={condition?.type === "price" ? condition : undefined}
+              chain={chain}
               onConfirm={handleConfirm}
               onBack={clearType}
             />
@@ -130,12 +145,28 @@ export function ConditionNode({ data }: NodeProps) {
           {activeType === "wallet_balance" && (
             <WalletBalanceConditionForm
               initial={condition?.type === "wallet_balance" ? condition : undefined}
+              chain={chain}
               defaultWalletAddress={defaultWalletAddress}
               onConfirm={handleConfirm}
               onBack={clearType}
             />
           )}
-          {(activeType === "health_ratio" || activeType === "yield_rate") && (
+          {activeType === "health_ratio" && chain !== "solana" && (
+            <HealthRatioConditionForm
+              initial={condition?.type === "health_ratio" ? condition : undefined}
+              defaultWalletAddress={defaultWalletAddress}
+              onConfirm={handleConfirm}
+              onBack={clearType}
+            />
+          )}
+          {activeType === "time" && (
+            <TimeConditionForm
+              initial={condition?.type === "time" ? condition : undefined}
+              onConfirm={handleConfirm}
+              onBack={clearType}
+            />
+          )}
+          {((activeType === "health_ratio" && chain === "solana") || activeType === "yield_rate") && (
             <ComingSoonForm label={CONDITION_LABELS[activeType]} onBack={clearType} />
           )}
         </DialogContent>

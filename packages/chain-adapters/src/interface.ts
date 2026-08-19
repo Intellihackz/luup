@@ -3,6 +3,7 @@ import type {
   AgentCondition,
   Chain,
   ConditionCheckResult,
+  ConditionContext,
   ExecutionContext,
   ExecutionResult,
 } from "./types";
@@ -10,7 +11,10 @@ import type {
 export interface ChainAdapter {
   readonly chain: Chain;
 
-  checkCondition(condition: AgentCondition): Promise<ConditionCheckResult>;
+  checkCondition(
+    condition: AgentCondition,
+    context?: ConditionContext
+  ): Promise<ConditionCheckResult>;
 
   executeAction(
     action: AgentAction,

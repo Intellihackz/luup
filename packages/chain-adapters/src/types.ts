@@ -1,11 +1,14 @@
-export type Chain = "solana";
+// "xlayer" = X Layer testnet (session setup is real on-chain, but execution
+// stays dry-run — there's no real liquidity to execute against there).
+// "xlayer-mainnet" = X Layer mainnet, real money, real execution.
+export type Chain = "solana" | "xlayer" | "xlayer-mainnet";
 
 export type TriggerMode = "once" | "repeat";
 
 export type ComparatorOp = "above" | "below";
 
-export type ConditionType = "price" | "wallet_balance" | "health_ratio" | "yield_rate";
-export type ActionType = "swap" | "repay" | "rotate_yield" | "top_up";
+export type ConditionType = "price" | "wallet_balance" | "health_ratio" | "yield_rate" | "time";
+export type ActionType = "swap" | "repay" | "rotate_yield" | "top_up" | "send";
 
 // Actions aren't generic — each one runs against a specific DeFi protocol.
 // Several protocols can offer the same action type (e.g. both Kamino and
@@ -13,7 +16,7 @@ export type ActionType = "swap" | "repay" | "rotate_yield" | "top_up";
 // tied to the action type at the type level. See apps/web/lib/agent-ui.ts's
 // PROTOCOLS for the UI-facing protocol -> supported-actions map used to
 // group the integrations sidebar.
-export type Protocol = "jupiter" | "raydium" | "kamino" | "marginfi";
+export type Protocol = "jupiter" | "raydium" | "kamino" | "marginfi" | "okx-dex" | "aave";
 
 export interface TokenRef {
   mint: string;
@@ -43,6 +46,7 @@ export interface WalletBalanceCondition {
 export interface HealthRatioCondition {
   type: "health_ratio";
   protocol: string;
+  walletAddress: string;
   comparator: ComparatorOp;
   threshold: string;
 }
@@ -55,11 +59,32 @@ export interface YieldRateCondition {
   thresholdBps: number;
 }
 
+// Local, no external data source — met is computed purely from the clock
+// plus the agent's own lastCheckedAt/lastTriggeredAt (see ConditionContext).
+// "at" fires once when now >= atIso (pair with triggerMode "once"). "interval"
+// fires every intervalSeconds since the last actual trigger (pair with
+// triggerMode "repeat" — it naturally produces the not-met -> met edge
+// repeat mode needs: met stays true from intervalSeconds elapsed until the
+// next execution resets lastTriggeredAt).
+export interface TimeCondition {
+  type: "time";
+  scheduleType: "at" | "interval";
+  atIso: string | null;
+  intervalSeconds: number | null;
+}
+
 export type AgentCondition =
   | PriceCondition
   | WalletBalanceCondition
   | HealthRatioCondition
-  | YieldRateCondition;
+  | YieldRateCondition
+  | TimeCondition;
+
+/** Per-agent bookkeeping a condition check may need beyond its own params (currently just TimeCondition's "interval" mode). */
+export interface ConditionContext {
+  lastCheckedAt: string | null;
+  lastTriggeredAt: string | null;
+}
 
 export interface SwapAction {
   type: "swap";
@@ -73,6 +98,9 @@ export interface SwapAction {
 export interface RepayAction {
   type: "repay";
   protocol: Protocol;
+  asset: TokenRef;
+  /** null repays the full outstanding debt at execution time. */
+  amountBaseUnits: string | null;
 }
 
 export interface RotateYieldAction {
@@ -85,7 +113,18 @@ export interface TopUpAction {
   protocol: Protocol;
 }
 
-export type AgentAction = SwapAction | RepayAction | RotateYieldAction | TopUpAction;
+// Plain transfer, no protocol — pulls from the owner via the session's
+// existing allowance and sends straight to toAddress. No DEX/lending
+// dependency, so unlike swap/repay this can execute for real on X Layer
+// testnet too, not just mainnet.
+export interface SendAction {
+  type: "send";
+  token: TokenRef;
+  toAddress: string;
+  amountBaseUnits: string;
+}
+
+export type AgentAction = SwapAction | RepayAction | RotateYieldAction | TopUpAction | SendAction;
 
 // Bitflags matching packages/program's constants.rs. Session.allowed_actions
 // is scoped to exactly the one action an agent is configured with in v0.
@@ -94,6 +133,7 @@ export const ACTION_BITFLAGS: Record<ActionType, number> = {
   repay: 1 << 1,
   rotate_yield: 1 << 2,
   top_up: 1 << 3,
+  send: 1 << 4,
 };
 
 export interface ConditionCheckResult {

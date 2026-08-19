@@ -2,22 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowDownUpIcon, ClockIcon, ScrollTextIcon, TrendingUpIcon, WalletIcon } from "lucide-react";
+import { ArrowDownUpIcon, ClockIcon, ScrollTextIcon } from "lucide-react";
 import { useAnchorWallet } from "@solana/wallet-adapter-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { useAgents, type UiAgent } from "@/lib/use-agents";
-import { actionSummary, conditionSummary } from "@/lib/agent-ui";
-import { closeSession, revokeSession } from "@/lib/solana/session";
-
-const CONDITION_ICONS = {
-  price: TrendingUpIcon,
-  wallet_balance: WalletIcon,
-  health_ratio: TrendingUpIcon,
-  yield_rate: TrendingUpIcon,
-} as const;
+import type { UiAgent } from "@/lib/use-agents";
+import { CONDITION_ICONS, actionSummary, conditionSummary } from "@/lib/agent-ui";
+import { closeSession, revokeSession as revokeSolanaSession } from "@/lib/solana/session";
+import { revokeSession as revokeXLayerSession } from "@/lib/xlayer/session";
+import { sessionTokenAddressFor } from "@/lib/xlayer/tokens";
+import { useXLayerWallet } from "@/components/wallet/xlayer-wallet-provider";
 
 const STATUS_LABEL: Record<UiAgent["status"], string> = {
   active: "Active",
@@ -36,9 +32,19 @@ function formatRelative(iso: string | null) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function AgentCard({ agent }: { agent: UiAgent }) {
-  const { setStatus } = useAgents();
+interface AgentCardProps {
+  agent: UiAgent;
+  // Passed down from the page's own useAgents() call rather than calling
+  // useAgents() again here — it's a plain hook, not a shared store, so a
+  // second call gets its own independent copy of the list and updating it
+  // wouldn't be reflected in what the page actually renders.
+  onStatusChange: (id: string, status: UiAgent["status"]) => Promise<void>;
+}
+
+export function AgentCard({ agent, onStatusChange }: AgentCardProps) {
   const anchorWallet = useAnchorWallet();
+  const xlayerWallet = useXLayerWallet();
+  const canRevoke = agent.chain === "solana" ? !!anchorWallet : xlayerWallet.connected;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rentReclaimed, setRentReclaimed] = useState(false);
@@ -48,7 +54,7 @@ export function AgentCard({ agent }: { agent: UiAgent }) {
     setBusy(true);
     setError(null);
     try {
-      await setStatus(agent.id, agent.status === "active" ? "paused" : "active");
+      await onStatusChange(agent.id, agent.status === "active" ? "paused" : "active");
     } catch {
       setError("Failed to update agent");
     } finally {
@@ -57,12 +63,21 @@ export function AgentCard({ agent }: { agent: UiAgent }) {
   }
 
   async function revoke() {
-    if (!anchorWallet) return;
     setBusy(true);
     setError(null);
     try {
-      await revokeSession({ wallet: anchorWallet, sessionPubkey: agent.sessionPubkey });
-      await setStatus(agent.id, "revoked");
+      if (agent.chain === "solana") {
+        if (!anchorWallet) throw new Error("Connect your Solana wallet first");
+        await revokeSolanaSession({ wallet: anchorWallet, sessionPubkey: agent.sessionPubkey });
+      } else {
+        const network = agent.chain === "xlayer-mainnet" ? "mainnet" : "testnet";
+        await revokeXLayerSession({
+          walletClient: await xlayerWallet.getWalletClient(network),
+          sessionPubkey: agent.sessionPubkey,
+          tokenAddress: sessionTokenAddressFor(network, agent.action),
+        });
+      }
+      await onStatusChange(agent.id, "revoked");
     } catch {
       setError("Failed to revoke on-chain session");
     } finally {
@@ -144,7 +159,7 @@ export function AgentCard({ agent }: { agent: UiAgent }) {
             <Button
               size="sm"
               variant="ghost"
-              disabled={busy || !anchorWallet}
+              disabled={busy || !canRevoke}
               className="text-destructive hover:text-destructive"
               onClick={revoke}
             >
@@ -152,7 +167,7 @@ export function AgentCard({ agent }: { agent: UiAgent }) {
             </Button>
           </>
         )}
-        {agent.status === "revoked" && (
+        {agent.status === "revoked" && agent.chain === "solana" && (
           <Button
             size="sm"
             variant="ghost"

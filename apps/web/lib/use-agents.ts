@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { AgentAction, AgentCondition, Chain, TriggerMode } from "@luuup/chain-adapters";
 
+import { useXLayerWallet } from "@/components/wallet/xlayer-wallet-provider";
+
 export interface UiAgent {
   id: string;
   ownerWallet: string;
@@ -37,37 +39,52 @@ function mapAgentRow(row: Record<string, unknown>): UiAgent {
 }
 
 interface Result {
-  owner: string;
+  ownersKey: string;
   agents: UiAgent[];
 }
 
+// An owner can have agents on either chain simultaneously (a connected
+// Solana wallet and a connected X Layer wallet at once), so this fetches
+// per connected owner address and merges — not scoped to a single chain.
 export function useAgents() {
   const { publicKey } = useWallet();
-  const owner = publicKey?.toBase58() ?? null;
+  const xlayerWallet = useXLayerWallet();
+  const owners = [publicKey?.toBase58(), xlayerWallet.address].filter(
+    (o): o is string => !!o
+  );
+  const ownersKey = owners.join(",");
 
   const [result, setResult] = useState<Result | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
-    if (!owner) return;
+    if (owners.length === 0) return;
     let cancelled = false;
 
-    fetch(`/api/agents?ownerWallet=${owner}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        const rows = (data.agents ?? []) as Record<string, unknown>[];
-        setResult({ owner, agents: rows.map(mapAgentRow) });
-      });
+    Promise.all(
+      owners.map((owner) =>
+        fetch(`/api/agents?ownerWallet=${owner}`)
+          .then((res) => res.json())
+          .then((data) => (data.agents ?? []) as Record<string, unknown>[])
+      )
+    ).then((rowsByOwner) => {
+      if (cancelled) return;
+      const agents = rowsByOwner
+        .flat()
+        .map(mapAgentRow)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setResult({ ownersKey, agents });
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [owner, refreshToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownersKey, refreshToken]);
 
-  const current = result?.owner === owner ? result : null;
+  const current = result?.ownersKey === ownersKey ? result : null;
   const agents = current?.agents ?? [];
-  const loading = owner !== null && current === null;
+  const loading = owners.length > 0 && current === null;
 
   const refresh = useCallback(() => setRefreshToken((t) => t + 1), []);
 
@@ -86,5 +103,5 @@ export function useAgents() {
     );
   }, []);
 
-  return { agents, loading, refresh, setStatus };
+  return { agents, loading, connected: owners.length > 0, refresh, setStatus };
 }

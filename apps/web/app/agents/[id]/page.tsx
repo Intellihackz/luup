@@ -97,7 +97,7 @@ export default async function AgentDetailPage(props: PageProps<"/agents/[id]">) 
 
         <div className="flex flex-col gap-2">
           {executionRows.map((row) => (
-            <ExecutionRow key={row.id} execution={row} />
+            <ExecutionRow key={row.id} execution={row} chain={agent.chain} />
           ))}
         </div>
       </div>

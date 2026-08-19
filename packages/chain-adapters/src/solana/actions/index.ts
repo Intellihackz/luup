@@ -12,6 +12,7 @@ export async function executeAction(
     case "repay":
     case "rotate_yield":
     case "top_up":
+    case "send":
       throw new NotImplementedActionError(action.type);
   }
 }

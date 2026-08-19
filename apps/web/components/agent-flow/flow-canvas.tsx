@@ -2,37 +2,109 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAnchorWallet, useWallet } from "@solana/wallet-adapter-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { conditionEventSummary, conditionSummary, actionSummary } from "@/lib/agent-ui";
-import { createSession } from "@/lib/solana/session";
+import { createSession as createXLayerSession } from "@/lib/xlayer/session";
+import { fundableTokenForNetwork, sessionTokenAddressFor } from "@/lib/xlayer/tokens";
 import { fromBaseUnits, toBaseUnits } from "@/lib/tokens";
 import { cn } from "@/lib/utils";
 import type {
   ActionType,
   AgentAction,
   AgentCondition,
+  Chain,
   ConditionType,
   Protocol,
   TriggerMode,
+  XLayerNetwork,
 } from "@luuup/chain-adapters";
 import { FlowEditor } from "@/components/agent-flow/canvas/flow-editor";
 import {
   IntegrationsSidebar,
   type PaletteKind,
 } from "@/components/agent-flow/canvas/integrations-sidebar";
+import { XLayerConnectButton } from "@/components/wallet/xlayer-connect-button";
+import { useXLayerWallet } from "@/components/wallet/xlayer-wallet-provider";
 
 const SESSION_EXPIRY_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
+function chainForNetwork(network: XLayerNetwork): Chain {
+  return network === "mainnet" ? "xlayer-mainnet" : "xlayer";
+}
+
+// On mainnet the session's on-chain approval is always granted in exactly
+// whatever token the action needs (real liquidity exists for any of them),
+// so there's no decoupling — the budget IS the action's own token. On
+// testnet only WETH has a real deployment, so anything else needs its
+// allowance denominated in WETH instead, unrelated to the action's own
+// amount — see lib/xlayer/tokens.ts's sessionTokenAddressFor.
+function usesSessionTokenDirectly(network: XLayerNetwork, action: AgentAction | null): boolean {
+  // send needs no DEX/lending liquidity, so it executes for real (and funds
+  // directly in its own token) on both networks.
+  if (action?.type === "send") return true;
+  if (network === "mainnet") return action?.type === "swap" || action?.type === "repay";
+  return action?.type === "swap" && action.fromToken.symbol === fundableTokenForNetwork("testnet").symbol;
+}
+
+function budgetToken(
+  network: XLayerNetwork,
+  action: AgentAction | null
+): { symbol: string; decimals: number } | null {
+  if (action?.type === "send") return action.token;
+  if (action?.type === "swap") {
+    return usesSessionTokenDirectly(network, action) ? action.fromToken : fundableTokenForNetwork(network);
+  }
+  if (action?.type === "repay") {
+    return usesSessionTokenDirectly(network, action) ? action.asset : fundableTokenForNetwork(network);
+  }
+  return null;
+}
+
+// A manual budget input is only needed when the on-chain approval amount
+// isn't already implied by the action itself: a "once" swap/repay/send
+// funded directly in its own token spends exactly its own amount (repay
+// only when it names a fixed amount, not "repay full debt" — that's never
+// statically known). A repeating swap/send, or anything not funded
+// directly, needs an explicit cap instead.
+function needsBudgetInput(network: XLayerNetwork, action: AgentAction | null, triggerMode: TriggerMode): boolean {
+  if (!usesSessionTokenDirectly(network, action)) return action?.type === "swap" || action?.type === "repay";
+  if (action?.type === "swap" || action?.type === "send") return triggerMode === "repeat";
+  if (action?.type === "repay") return action.amountBaseUnits === null;
+  return false;
+}
+
+function computeBudgetBaseUnits(
+  network: XLayerNetwork,
+  action: AgentAction,
+  triggerMode: TriggerMode,
+  effectiveBudgetAmount: string
+): string {
+  const sessionDecimals = fundableTokenForNetwork(network).decimals;
+  if (action.type === "send") {
+    if (triggerMode === "once") return action.amountBaseUnits;
+    return toBaseUnits(effectiveBudgetAmount, action.token.decimals);
+  }
+  if (action.type === "swap") {
+    if (usesSessionTokenDirectly(network, action) && triggerMode === "once") return action.amountBaseUnits;
+    return toBaseUnits(effectiveBudgetAmount, usesSessionTokenDirectly(network, action) ? action.fromToken.decimals : sessionDecimals);
+  }
+  if (action.type === "repay") {
+    if (usesSessionTokenDirectly(network, action) && action.amountBaseUnits !== null) return action.amountBaseUnits;
+    return toBaseUnits(effectiveBudgetAmount, usesSessionTokenDirectly(network, action) ? action.asset.decimals : sessionDecimals);
+  }
+  throw new Error(`Unsupported action type for deployment: ${action.type}`);
+}
+
 export function FlowCanvas() {
   const router = useRouter();
-  const { publicKey, connected } = useWallet();
-  const anchorWallet = useAnchorWallet();
+  const xlayerWallet = useXLayerWallet();
 
+  const [network, setNetwork] = useState<XLayerNetwork>("mainnet");
+  const chain = chainForNetwork(network);
   const [condition, setCondition] = useState<AgentCondition | null>(null);
   const [action, setAction] = useState<AgentAction | null>(null);
   const [triggerMode, setTriggerMode] = useState<TriggerMode>("once");
@@ -43,24 +115,52 @@ export function FlowCanvas() {
   const [pendingConditionType, setPendingConditionType] = useState<ConditionType | null>(null);
   const [pendingActionType, setPendingActionType] = useState<ActionType | null>(null);
   const [pendingActionProtocol, setPendingActionProtocol] = useState<Protocol | null>(null);
-  const [budgetSol, setBudgetSol] = useState("");
+  const [budgetAmount, setBudgetAmount] = useState("");
 
-  // "once" mode only ever spends the swap amount once, so the budget is
-  // just that amount — no separate input needed. "repeat" mode can fire
-  // many times, so the user picks a total spending cap up front; default it
-  // to 5x one swap's worth until they type their own.
-  const defaultBudgetSol =
-    action?.type === "swap"
-      ? (Number(fromBaseUnits(action.amountBaseUnits, action.fromToken.decimals)) * 5).toString()
+  const connected = xlayerWallet.connected;
+  const ownerAddress = xlayerWallet.address ?? "";
+
+  // A time condition's schedule already implies which trigger mode makes
+  // sense ("at" only ever fires once; "interval" is inherently repeating),
+  // so picking one sets the other automatically instead of leaving it on
+  // whatever default was there before.
+  function handleConditionChange(next: AgentCondition) {
+    setCondition(next);
+    if (next.type === "time") {
+      setTriggerMode(next.scheduleType === "interval" ? "repeat" : "once");
+    }
+  }
+
+  const budget = budgetToken(network, action);
+  const defaultBudgetAmount =
+    (action?.type === "swap" || action?.type === "send") &&
+    triggerMode === "repeat" &&
+    usesSessionTokenDirectly(network, action)
+      ? (
+          Number(
+            fromBaseUnits(
+              action.amountBaseUnits,
+              action.type === "swap" ? action.fromToken.decimals : action.token.decimals
+            )
+          ) * 5
+        ).toString()
       : "";
-  const effectiveBudgetSol = budgetSol || defaultBudgetSol;
+  const effectiveBudgetAmount = budgetAmount || defaultBudgetAmount;
+  const showBudgetInput = needsBudgetInput(network, action, triggerMode);
 
   const canDeploy =
     connected &&
     condition &&
     action &&
-    action.type === "swap" &&
-    (triggerMode === "once" || Number(effectiveBudgetSol) > 0);
+    (action.type === "swap" || action.type === "repay" || action.type === "send") &&
+    (!showBudgetInput || Number(effectiveBudgetAmount) > 0);
+
+  function handleNetworkChange(next: XLayerNetwork) {
+    setNetwork(next);
+    setCondition(null);
+    setAction(null);
+    setBudgetAmount("");
+  }
 
   function handleIntegrationDrop(kind: PaletteKind, type: string, protocol?: Protocol) {
     if (kind === "condition") setPendingConditionType(type as ConditionType);
@@ -71,19 +171,28 @@ export function FlowCanvas() {
   }
 
   async function handleDeploy() {
-    if (!publicKey || !anchorWallet || !condition || !action || action.type !== "swap") {
+    if (
+      !ownerAddress ||
+      !condition ||
+      !action ||
+      (action.type !== "swap" && action.type !== "repay" && action.type !== "send")
+    ) {
       return;
     }
-    const budgetLamports =
-      triggerMode === "once" ? action.amountBaseUnits : toBaseUnits(effectiveBudgetSol, 9);
+    const budgetBaseUnits = computeBudgetBaseUnits(network, action, triggerMode, effectiveBudgetAmount);
     setDeploying(true);
     setError(null);
     try {
-      setStep("Sending the on-chain session transaction (check your wallet)…");
-      const session = await createSession({
-        wallet: anchorWallet,
-        actionType: action.type,
-        budgetLamports,
+      setStep(
+        network === "mainnet"
+          ? "Sending the on-chain approval + gas top-up on X Layer MAINNET — real funds (check your wallet)…"
+          : "Sending the on-chain approval + gas top-up (check your wallet)…"
+      );
+      const session = await createXLayerSession({
+        walletClient: await xlayerWallet.getWalletClient(network),
+        network,
+        tokenAddress: sessionTokenAddressFor(network, action),
+        budgetBaseUnits,
         expirySeconds: SESSION_EXPIRY_SECONDS,
       });
 
@@ -92,17 +201,17 @@ export function FlowCanvas() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ownerWallet: publicKey.toBase58(),
-          chain: "solana",
+          ownerWallet: ownerAddress,
+          chain,
           name: name.trim() || `${conditionSummary(condition)} → ${actionSummary(action)}`,
           condition,
           action,
           triggerMode,
           sessionPubkey: session.sessionPubkey,
           sessionSecretKey: session.sessionSecretKey,
-          allowedActions: 1, // swap
+          allowedActions: 1,
           expiry: session.expiry,
-          budgetBaseUnits: session.budgetLamports,
+          budgetBaseUnits: session.budgetBaseUnits,
         }),
       });
       if (!res.ok) {
@@ -120,14 +229,54 @@ export function FlowCanvas() {
   }
 
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="border-border bg-card flex shrink-0 items-center gap-3 border-b px-4 py-2.5">
+        <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          Deploying on
+        </span>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => handleNetworkChange("testnet")}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+              network === "testnet"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            <span className="size-1.5 rounded-full bg-current" />
+            X Layer Testnet
+          </button>
+          <button
+            type="button"
+            onClick={() => handleNetworkChange("mainnet")}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+              network === "mainnet"
+                ? "border-destructive bg-destructive text-white"
+                : "border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            <span className="size-1.5 rounded-full bg-current" />
+            X Layer Mainnet
+          </button>
+        </div>
+        {network === "mainnet" && (
+          <span className="text-destructive text-xs font-medium">
+            Real funds. Real execution. Not dry-run.
+          </span>
+        )}
+      </div>
+      <div className="relative min-h-0 flex-1">
       <div className="absolute inset-0">
         <FlowEditor
+          chain={chain}
           condition={condition}
-          onConditionChange={setCondition}
+          onConditionChange={handleConditionChange}
           action={action}
           onActionChange={setAction}
-          defaultWalletAddress={publicKey?.toBase58() ?? ""}
+          defaultWalletAddress={ownerAddress}
           pendingConditionType={pendingConditionType}
           pendingActionType={pendingActionType}
           pendingActionProtocol={pendingActionProtocol}
@@ -140,7 +289,7 @@ export function FlowCanvas() {
         />
       </div>
 
-      <IntegrationsSidebar onSelect={handleIntegrationDrop} />
+      <IntegrationsSidebar chain={chain} onSelect={handleIntegrationDrop} />
 
       <div className="bg-card ring-1 ring-foreground/10 absolute top-3 right-3 bottom-3 z-10 flex w-80 flex-col gap-6 overflow-y-auto rounded-xl p-4 shadow-sm">
         <div className="flex flex-col gap-3">
@@ -193,21 +342,24 @@ export function FlowCanvas() {
               </button>
             </div>
           </div>
-          {triggerMode === "repeat" && action?.type === "swap" && (
+          {showBudgetInput && budget && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="agent-budget">Spending budget (SOL)</Label>
+              <Label htmlFor="agent-budget">Spending budget ({budget.symbol})</Label>
               <Input
                 id="agent-budget"
                 inputMode="decimal"
-                placeholder={defaultBudgetSol}
-                value={budgetSol}
-                onChange={(e) => setBudgetSol(e.target.value)}
+                placeholder={defaultBudgetAmount || "e.g. 50"}
+                value={budgetAmount}
+                onChange={(e) => setBudgetAmount(e.target.value)}
               />
               <p className="text-muted-foreground text-xs">
                 The most this agent can ever spend across every run. It stays
-                wrapped in your own wallet the whole time — the agent only
-                pulls one swap&apos;s worth at a time, and revoking cuts it
-                off instantly.
+                in your own wallet the whole time — the agent only pulls one
+                run&apos;s worth at a time, and revoking cuts it off
+                instantly.
+                {action &&
+                  !usesSessionTokenDirectly(network, action) &&
+                  ` Approved in ${fundableTokenForNetwork(network).symbol} since that's the only real X Layer testnet asset available right now — unrelated to the ${action.type === "swap" ? "swap amount" : "debt amount"} above, which the agent reasons about separately.`}
               </p>
             </div>
           )}
@@ -220,15 +372,19 @@ export function FlowCanvas() {
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          {!connected && (
+          {!connected && <XLayerConnectButton network={network} />}
+          {connected && network === "testnet" && (
             <p className="text-muted-foreground text-xs">
-              Connect your wallet to deploy this agent.
+              Deploying sends a real approval on X Layer testnet. The agent
+              itself only ever runs in dry-run mode against real X Layer
+              mainnet data — see the agent detail page for what that means.
             </p>
           )}
-          {connected && (
-            <p className="text-muted-foreground text-xs">
-              Deploying sends a real transaction on Solana devnet. Switch your
-              wallet&apos;s network to Devnet first.
+          {connected && network === "mainnet" && (
+            <p className="text-destructive text-xs">
+              Deploying sends a real approval on X Layer MAINNET, and the
+              agent will actually execute real transactions with real funds
+              when its condition fires. Double-check the amounts above.
             </p>
           )}
           {step && <p className="text-muted-foreground text-xs">{step}</p>}
@@ -242,6 +398,7 @@ export function FlowCanvas() {
             {deploying ? "Deploying…" : "Deploy agent"}
           </Button>
         </div>
+      </div>
       </div>
     </div>
   );

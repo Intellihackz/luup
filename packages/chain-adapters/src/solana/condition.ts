@@ -2,7 +2,8 @@ import { PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddress, getAccount } from "@solana/spl-token";
 
 import { ConditionNotSupportedError } from "../types";
-import type { AgentCondition, ConditionCheckResult } from "../types";
+import type { AgentCondition, ConditionCheckResult, ConditionContext } from "../types";
+import { checkTimeCondition } from "../time-condition";
 import { getConnection } from "./connection";
 import { getPrices } from "./jupiter";
 
@@ -38,11 +39,15 @@ export async function getWalletBalance(
 }
 
 export async function checkCondition(
-  condition: AgentCondition
+  condition: AgentCondition,
+  context?: ConditionContext
 ): Promise<ConditionCheckResult> {
   const checkedAt = new Date().toISOString();
 
   switch (condition.type) {
+    case "time":
+      return checkTimeCondition(condition, context);
+
     case "price": {
       const prices = await getPrices([condition.token.mint]);
       const entry = prices[condition.token.mint];

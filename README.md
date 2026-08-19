@@ -1,14 +1,21 @@
-# luup
+# luuup
 
-Landing page for luup, a multichain platform for deploying autonomous agents that manage your defi positions.
+Multichain platform for deploying autonomous agents that manage your defi positions. Solana is the first supported chain.
 
-Built with Next.js (App Router), TypeScript, Tailwind CSS, and shadcn/ui.
+## Layout
+
+- `apps/web` — Next.js frontend (wallet connect, agent creation, dashboard)
+- `apps/keeper` — Node service that polls agent conditions and executes actions
+- `packages/program` — Solana Anchor program (session/delegate authority)
+- `packages/chain-adapters` — chain-agnostic adapter interface + Solana implementation
+- `packages/db` — shared Drizzle schema/client
 
 ## Getting started
 
 ```bash
 npm install
-npm run dev
+npm run dev:web       # http://localhost:3000
+npm run dev:keeper
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view it locally.
+See each workspace's own README/`.env.example` for its specific setup.

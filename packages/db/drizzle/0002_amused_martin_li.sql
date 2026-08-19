@@ -1,0 +1,1 @@
+ALTER TABLE "sessions" ADD COLUMN "budget_base_units" text NOT NULL;

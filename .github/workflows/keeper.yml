@@ -1,0 +1,35 @@
+name: keeper-tick
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install workspace deps
+        run: npm ci --workspace=apps/keeper --workspace=packages/chain-adapters --workspace=packages/db --workspace=packages/program --include-workspace-root
+
+      - name: Run one keeper tick
+        working-directory: apps/keeper
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SESSION_KEY_ENCRYPTION_SECRET: ${{ secrets.SESSION_KEY_ENCRYPTION_SECRET }}
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          XLAYER_TESTNET_RPC_URL: ${{ secrets.XLAYER_TESTNET_RPC_URL }}
+          XLAYER_MAINNET_RPC_URL: ${{ secrets.XLAYER_MAINNET_RPC_URL }}
+          XLAYER_TESTNET_DEMO_TOKEN_ADDRESS: ${{ secrets.XLAYER_TESTNET_DEMO_TOKEN_ADDRESS }}
+          OKX_API_KEY: ${{ secrets.OKX_API_KEY }}
+          OKX_API_SECRET: ${{ secrets.OKX_API_SECRET }}
+          OKX_API_PASSPHRASE: ${{ secrets.OKX_API_PASSPHRASE }}
+          KEEPER_DRY_RUN: ${{ vars.KEEPER_DRY_RUN }}
+        run: npx tsx src/tick-once.ts

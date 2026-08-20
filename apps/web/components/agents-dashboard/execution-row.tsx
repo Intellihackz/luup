@@ -15,7 +15,8 @@ const STATUS_META = {
 };
 
 function explorerUrl(chain: Chain, signature: string) {
-  if (chain === "xlayer") return `https://www.oklink.com/x-layer-testnet/tx/${signature}`;
+  if (chain === "xlayer-mainnet") return `https://web3.okx.com/explorer/x-layer/evm/tx/${signature}`;
+  if (chain === "xlayer") return `https://web3.okx.com/explorer/x-layer-testnet/evm/tx/${signature}`;
   return `https://explorer.solana.com/tx/${signature}?cluster=devnet`;
 }
 

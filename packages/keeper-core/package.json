@@ -1,0 +1,25 @@
+{
+  "name": "@luuup/keeper-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.1.2",
+    "@luuup/chain-adapters": "*",
+    "@luuup/db": "*",
+    "@luuup/program": "*",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.98.4",
+    "drizzle-orm": "^0.45.2",
+    "viem": "^2.55.19"
+  },
+  "devDependencies": {
+    "tsx": "^4",
+    "typescript": "^5"
+  }
+}

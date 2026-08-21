@@ -60,6 +60,7 @@ export async function POST(request: NextRequest) {
       conditionParams: input.condition,
       actionType: input.action.type,
       actionParams: input.action,
+      sourcePrompt: input.sourcePrompt ?? null,
       triggerMode: input.triggerMode,
       sessionPubkey: session.sessionPubkey,
     })

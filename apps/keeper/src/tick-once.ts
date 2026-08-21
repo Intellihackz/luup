@@ -1,4 +1,4 @@
-import { tick } from "./tick";
+import { tick } from "@luuup/keeper-core";
 
 tick()
   .then(() => {

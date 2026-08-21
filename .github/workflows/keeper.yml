@@ -1,8 +1,10 @@
 name: keeper-tick
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
+  # No schedule trigger — the Vercel cron endpoint (/api/keeper/tick) is the
+  # primary keeper now. Running both on a timer would let two keepers race
+  # the same agent and double-fire a real transaction. Kept as a manual
+  # on-demand tick for demos/debugging.
   workflow_dispatch: {}
 
 jobs:
@@ -17,7 +19,7 @@ jobs:
           node-version: 20
 
       - name: Install workspace deps
-        run: npm ci --workspace=apps/keeper --workspace=packages/chain-adapters --workspace=packages/db --workspace=packages/program --include-workspace-root
+        run: npm ci --workspace=apps/keeper --workspace=packages/keeper-core --workspace=packages/chain-adapters --workspace=packages/db --workspace=packages/program --include-workspace-root
 
       - name: Run one keeper tick
         working-directory: apps/keeper

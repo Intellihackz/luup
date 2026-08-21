@@ -43,6 +43,13 @@
       "when": 1787161272636,
       "tag": "0005_blushing_lila_cheney",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787257912226,
+      "tag": "0006_naive_peter_quill",
+      "breakpoints": true
     }
   ]
 }

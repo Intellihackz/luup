@@ -20,6 +20,7 @@ CREATE TABLE "agents" (
 	"condition_params" jsonb NOT NULL,
 	"action_type" "action_type" NOT NULL,
 	"action_params" jsonb NOT NULL,
+	"source_prompt" text,
 	"status" "agent_status" DEFAULT 'active' NOT NULL,
 	"trigger_mode" "trigger_mode" DEFAULT 'once' NOT NULL,
 	"last_condition_met" boolean DEFAULT false NOT NULL,

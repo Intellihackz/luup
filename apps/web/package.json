@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@anchor-lang/core": "^1.1.2",
+    "@anthropic-ai/sdk": "^0.120.0",
     "@base-ui/react": "^1.7.0",
     "@luuup/chain-adapters": "*",
     "@luuup/db": "*",
+    "@luuup/keeper-core": "*",
     "@luuup/program": "*",
     "@solana/spl-token": "^0.4.15",
     "@solana/wallet-adapter-base": "^0.9.27",

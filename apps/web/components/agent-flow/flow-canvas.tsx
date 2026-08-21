@@ -27,6 +27,7 @@ import {
   IntegrationsSidebar,
   type PaletteKind,
 } from "@/components/agent-flow/canvas/integrations-sidebar";
+import { AgentChat } from "@/components/agent-flow/agent-chat";
 import { XLayerConnectButton } from "@/components/wallet/xlayer-connect-button";
 import { useXLayerWallet } from "@/components/wallet/xlayer-wallet-provider";
 
@@ -105,10 +106,15 @@ export function FlowCanvas() {
 
   const [network, setNetwork] = useState<XLayerNetwork>("mainnet");
   const chain = chainForNetwork(network);
+  const [mode, setMode] = useState<"visual" | "chat">("visual");
   const [condition, setCondition] = useState<AgentCondition | null>(null);
   const [action, setAction] = useState<AgentAction | null>(null);
   const [triggerMode, setTriggerMode] = useState<TriggerMode>("once");
   const [name, setName] = useState("");
+  // Only set when the current condition/action came from the chat parser —
+  // logged alongside the agent for reference/debugging, cleared the moment
+  // either gets touched through the visual builder instead.
+  const [chatSourcePrompt, setChatSourcePrompt] = useState<string | null>(null);
   const [deploying, setDeploying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<string | null>(null);
@@ -125,10 +131,28 @@ export function FlowCanvas() {
   // so picking one sets the other automatically instead of leaving it on
   // whatever default was there before.
   function handleConditionChange(next: AgentCondition) {
+    setChatSourcePrompt(null);
     setCondition(next);
     if (next.type === "time") {
       setTriggerMode(next.scheduleType === "interval" ? "repeat" : "once");
     }
+  }
+
+  function handleActionChange(next: AgentAction) {
+    setChatSourcePrompt(null);
+    setAction(next);
+  }
+
+  function handleChatConfirm(
+    result: { condition: AgentCondition; action: AgentAction; triggerMode: TriggerMode; name: string | null },
+    sourcePrompt: string
+  ) {
+    setCondition(result.condition);
+    setAction(result.action);
+    setTriggerMode(result.triggerMode);
+    if (result.name) setName(result.name);
+    setChatSourcePrompt(sourcePrompt);
+    setBudgetAmount("");
   }
 
   const budget = budgetToken(network, action);
@@ -212,6 +236,7 @@ export function FlowCanvas() {
           allowedActions: 1,
           expiry: session.expiry,
           budgetBaseUnits: session.budgetBaseUnits,
+          sourcePrompt: chatSourcePrompt,
         }),
       });
       if (!res.ok) {
@@ -267,29 +292,63 @@ export function FlowCanvas() {
             Real funds. Real execution. Not dry-run.
           </span>
         )}
+        <div className="ml-auto flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setMode("visual")}
+            className={cn(
+              "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+              mode === "visual"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Build visually
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("chat")}
+            className={cn(
+              "rounded-full border px-3 py-1 text-sm font-medium transition-colors",
+              mode === "chat"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Describe it
+          </button>
+        </div>
       </div>
       <div className="relative min-h-0 flex-1">
-      <div className="absolute inset-0">
-        <FlowEditor
-          chain={chain}
-          condition={condition}
-          onConditionChange={handleConditionChange}
-          action={action}
-          onActionChange={setAction}
-          defaultWalletAddress={ownerAddress}
-          pendingConditionType={pendingConditionType}
-          pendingActionType={pendingActionType}
-          pendingActionProtocol={pendingActionProtocol}
-          onPendingConditionHandled={() => setPendingConditionType(null)}
-          onPendingActionHandled={() => {
-            setPendingActionType(null);
-            setPendingActionProtocol(null);
-          }}
-          onIntegrationDrop={handleIntegrationDrop}
-        />
-      </div>
+      {mode === "visual" ? (
+        <>
+          <div className="absolute inset-0">
+            <FlowEditor
+              chain={chain}
+              condition={condition}
+              onConditionChange={handleConditionChange}
+              action={action}
+              onActionChange={handleActionChange}
+              defaultWalletAddress={ownerAddress}
+              pendingConditionType={pendingConditionType}
+              pendingActionType={pendingActionType}
+              pendingActionProtocol={pendingActionProtocol}
+              onPendingConditionHandled={() => setPendingConditionType(null)}
+              onPendingActionHandled={() => {
+                setPendingActionType(null);
+                setPendingActionProtocol(null);
+              }}
+              onIntegrationDrop={handleIntegrationDrop}
+            />
+          </div>
 
-      <IntegrationsSidebar chain={chain} onSelect={handleIntegrationDrop} />
+          <IntegrationsSidebar chain={chain} onSelect={handleIntegrationDrop} />
+        </>
+      ) : (
+        <div className="absolute inset-0 mr-80">
+          <AgentChat ownerAddress={ownerAddress} onConfirm={handleChatConfirm} />
+        </div>
+      )}
 
       <div className="bg-card ring-1 ring-foreground/10 absolute top-3 right-3 bottom-3 z-10 flex w-80 flex-col gap-6 overflow-y-auto rounded-xl p-4 shadow-sm">
         <div className="flex flex-col gap-3">

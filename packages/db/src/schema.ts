@@ -75,6 +75,11 @@ export const agents = pgTable(
     conditionParams: jsonb("condition_params").notNull(),
     actionType: actionTypeEnum("action_type").notNull(),
     actionParams: jsonb("action_params").notNull(),
+    // The raw natural-language prompt that produced this agent's config, if
+    // it was created through the chat entry point instead of the drag-and-drop
+    // builder. Null for visually-built agents. Reference/debugging only —
+    // never read by the keeper.
+    sourcePrompt: text("source_prompt"),
     status: agentStatusEnum("status").notNull().default("active"),
     triggerMode: triggerModeEnum("trigger_mode").notNull().default("once"),
     // Tracks the condition's met/not-met state as of the last tick, so

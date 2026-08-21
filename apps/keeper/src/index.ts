@@ -1,4 +1,4 @@
-import { tick } from "./tick";
+import { tick } from "@luuup/keeper-core";
 
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS ?? 15_000);
 

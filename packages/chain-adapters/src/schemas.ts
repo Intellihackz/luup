@@ -120,4 +120,8 @@ export const createAgentRequestSchema = z.object({
   allowedActions: z.number().int().min(0),
   expiry: z.string().datetime(),
   budgetBaseUnits: z.string().min(1),
+  // Set only when this agent was created via the chat entry point — the
+  // literal prompt that produced condition/action below, kept for
+  // reference/debugging. Absent for the drag-and-drop builder.
+  sourcePrompt: z.string().min(1).nullable().optional(),
 });

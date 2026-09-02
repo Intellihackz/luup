@@ -19,7 +19,7 @@ import type { ActionType, Chain, ConditionType, Protocol } from "@luuup/chain-ad
 
 export type PaletteKind = "condition" | "action";
 
-export const PALETTE_DRAG_MIME = "application/luuup-integration";
+export const PALETTE_DRAG_MIME = "application/luuprs-integration";
 
 interface PaletteItemProps {
   kind: PaletteKind;

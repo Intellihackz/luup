@@ -32,7 +32,7 @@ export function AddStepNode({ data }: NodeProps) {
         </TooltipTrigger>
         <TooltipContent>
           {disabled
-            ? "Chained actions are coming soon, one action per agent for now."
+            ? "Chained actions are coming soon, one action per luuper for now."
             : "Add an action to take when the trigger fires."}
         </TooltipContent>
       </Tooltip>

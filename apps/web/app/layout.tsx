@@ -19,10 +19,26 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const title = "luuprs: deploy mini agents for your defi tasks";
+const description =
+  "luuprs lets you deploy luupers, named mini agents that watch a condition and run your defi workflows the moment it's met: swap, repay before liquidation, top up, rotate yield. Chained actions across chains, no repeated sign-offs.";
+
 export const metadata: Metadata = {
-  title: "luuup: agents that run your defi for you",
-  description:
-    "luuup lets you deploy autonomous agents that watch your defi positions and act the moment your conditions are met, across chains, without repeated sign-offs.",
+  title,
+  description,
+  // TODO(domain): set metadataBase to the confirmed luuprs domain once it
+  // exists so the OG/twitter image URLs resolve absolutely.
+  openGraph: {
+    title,
+    description,
+    siteName: "luuprs",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

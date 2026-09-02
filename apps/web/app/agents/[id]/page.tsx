@@ -42,7 +42,7 @@ export default async function AgentDetailPage(props: PageProps<"/agents/[id]">) 
         className="self-start"
       >
         <ArrowLeftIcon data-icon="inline-start" />
-        Back to agents
+        Back to luupers
       </Button>
 
       <div className="flex items-start justify-between gap-2">
@@ -90,7 +90,7 @@ export default async function AgentDetailPage(props: PageProps<"/agents/[id]">) 
 
         {executionRows.length === 0 && (
           <p className="text-muted-foreground rounded-lg border border-dashed border-border p-6 text-center text-sm">
-            No executions yet. The keeper checks this agent&apos;s condition on
+            No executions yet. The keeper checks this luuper&apos;s condition on
             every poll tick and logs a row here each time it triggers.
           </p>
         )}

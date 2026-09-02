@@ -1,6 +1,8 @@
-# luuup
+# luuprs
 
-Landing page for luuup, a multichain platform for deploying autonomous agents that manage your defi positions.
+Landing page and app for luuprs: deploy mini agents (luupers) for your defi
+tasks. Each luuper watches a condition and runs your defi workflows across
+chains.
 
 Built with Next.js (App Router), TypeScript, Tailwind CSS, and shadcn/ui.
 

@@ -25,7 +25,7 @@ const EXAMPLES = [
   "Every Monday at 9am, repay my Aave debt in full",
 ];
 
-const API_KEY_STORAGE_KEY = "luuup_anthropic_api_key";
+const API_KEY_STORAGE_KEY = "luuprs_anthropic_api_key";
 
 export function AgentChat({
   ownerAddress,
@@ -103,7 +103,7 @@ export function AgentChat({
         <div className="flex items-center gap-2 border-b px-4 py-3">
           <SparklesIcon className="text-muted-foreground size-4" />
           <span className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-            Describe your agent
+            Describe your luuper
           </span>
           {apiKey && !editingKey && (
             <button
@@ -157,8 +157,8 @@ export function AgentChat({
               {turns.length === 0 && (
                 <div className="flex flex-col gap-3">
                   <p className="text-muted-foreground text-sm">
-                    Say what should trigger this agent and what it should do
-                    — I&apos;ll turn it into a config you can review before
+                    Say what should trigger this luuper and what it should do.
+                    I&apos;ll turn it into a config you can review before
                     it goes live.
                   </p>
                   <div className="flex flex-col gap-1.5">
@@ -179,7 +179,7 @@ export function AgentChat({
               {turns.map((turn, i) => (
                 <div key={i} className={cn("flex flex-col gap-1", turn.role === "user" ? "items-end" : "items-start")}>
                   <span className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase">
-                    {turn.role === "user" ? "You" : "Agent builder"}
+                    {turn.role === "user" ? "You" : "Luuper builder"}
                   </span>
                   <p
                     className={cn(

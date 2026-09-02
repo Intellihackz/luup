@@ -13,22 +13,22 @@ export default function AgentsPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
       <div className="flex items-center justify-between">
-        <h1 className="font-heading text-xl font-medium">Your agents</h1>
+        <h1 className="font-heading text-xl font-medium">Your luupers</h1>
         <Button size="sm" nativeButton={false} render={<Link href="/agents/new" />}>
           <PlusIcon data-icon="inline-start" />
-          New agent
+          Deploy a luuper
         </Button>
       </div>
 
       {!connected && (
         <p className="text-muted-foreground rounded-lg border border-dashed border-border p-6 text-center text-sm">
-          Connect your wallet to see the agents you&apos;ve deployed.
+          Connect your wallet to see the luupers you&apos;ve deployed.
         </p>
       )}
 
       {connected && !loading && agents.length === 0 && (
         <p className="text-muted-foreground rounded-lg border border-dashed border-border p-6 text-center text-sm">
-          No agents yet. Deploy one to get started.
+          No luupers yet. Deploy one to get started.
         </p>
       )}
 

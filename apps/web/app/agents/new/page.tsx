@@ -9,8 +9,8 @@ export default function NewAgentPage() {
         <MonitorIcon className="text-muted-foreground size-8" />
         <p className="font-medium">Best on desktop</p>
         <p className="text-muted-foreground max-w-xs text-sm">
-          Building an agent needs more room than a phone screen gives —
-          open this page on a desktop browser to continue.
+          Building a luuper needs more room than a phone screen gives.
+          Open this page on a desktop browser to continue.
         </p>
       </div>
       <div className="hidden min-h-0 flex-1 flex-col md:flex">

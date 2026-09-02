@@ -220,7 +220,7 @@ export function FlowCanvas() {
         expirySeconds: SESSION_EXPIRY_SECONDS,
       });
 
-      setStep("Saving your agent…");
+      setStep("Saving your luuper…");
       const res = await fetch("/api/agents", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -412,18 +412,18 @@ export function FlowCanvas() {
                 onChange={(e) => setBudgetAmount(e.target.value)}
               />
               <p className="text-muted-foreground text-xs">
-                The most this agent can ever spend across every run. It stays
-                in your own wallet the whole time — the agent only pulls one
+                The most this luuper can ever spend across every run. It stays
+                in your own wallet the whole time. The luuper only pulls one
                 run&apos;s worth at a time, and revoking cuts it off
                 instantly.
                 {action &&
                   !usesSessionTokenDirectly(network, action) &&
-                  ` Approved in ${fundableTokenForNetwork(network).symbol} since that's the only real X Layer testnet asset available right now — unrelated to the ${action.type === "swap" ? "swap amount" : "debt amount"} above, which the agent reasons about separately.`}
+                  ` Approved in ${fundableTokenForNetwork(network).symbol} since that's the only real X Layer testnet asset available right now, unrelated to the ${action.type === "swap" ? "swap amount" : "debt amount"} above, which the luuper reasons about separately.`}
               </p>
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="agent-name">Agent name (optional)</Label>
+            <Label htmlFor="agent-name">Luuper name (optional)</Label>
             <Input
               id="agent-name"
               placeholder="e.g. Sell SOL if it dips"
@@ -434,15 +434,15 @@ export function FlowCanvas() {
           {!connected && <XLayerConnectButton network={network} />}
           {connected && network === "testnet" && (
             <p className="text-muted-foreground text-xs">
-              Deploying sends a real approval on X Layer testnet. The agent
+              Deploying sends a real approval on X Layer testnet. The luuper
               itself only ever runs in dry-run mode against real X Layer
-              mainnet data — see the agent detail page for what that means.
+              mainnet data. See the luuper detail page for what that means.
             </p>
           )}
           {connected && network === "mainnet" && (
             <p className="text-destructive text-xs">
               Deploying sends a real approval on X Layer MAINNET, and the
-              agent will actually execute real transactions with real funds
+              luuper will actually execute real transactions with real funds
               when its condition fires. Double-check the amounts above.
             </p>
           )}
@@ -454,7 +454,7 @@ export function FlowCanvas() {
             onClick={handleDeploy}
             className="self-start"
           >
-            {deploying ? "Deploying…" : "Deploy agent"}
+            {deploying ? "Deploying…" : "Deploy luuper"}
           </Button>
         </div>
       </div>

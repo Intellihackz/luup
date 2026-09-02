@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import type { UiAgent } from "@/lib/use-agents";
-import { CONDITION_ICONS, actionSummary, conditionSummary } from "@/lib/agent-ui";
+import { actionSummary, conditionSummary } from "@/lib/agent-ui";
+import { Luuper, luuperExpressionFor } from "@/components/luuper";
 import { closeSession, revokeSession as revokeSolanaSession } from "@/lib/solana/session";
 import { revokeSession as revokeXLayerSession } from "@/lib/xlayer/session";
 import { sessionTokenAddressFor } from "@/lib/xlayer/tokens";
@@ -48,7 +49,10 @@ export function AgentCard({ agent, onStatusChange }: AgentCardProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rentReclaimed, setRentReclaimed] = useState(false);
-  const Icon = CONDITION_ICONS[agent.condition.type];
+  const expression = luuperExpressionFor({
+    status: agent.status,
+    actionType: agent.action.type,
+  });
 
   async function togglePause() {
     setBusy(true);
@@ -103,9 +107,11 @@ export function AgentCard({ agent, onStatusChange }: AgentCardProps) {
     <Card className="flex flex-col gap-3 p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="bg-primary/10 flex size-8 items-center justify-center rounded-full">
-            <Icon className="size-4" />
-          </span>
+          <Luuper
+            expression={expression}
+            size={32}
+            title={`${expression} luuper`}
+          />
           <div>
             <p className="text-sm font-medium">{agent.name}</p>
             <div className="mt-0.5 flex gap-1">

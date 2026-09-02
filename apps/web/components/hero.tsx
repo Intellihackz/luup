@@ -1,6 +1,7 @@
 import { Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Luuper } from "@/components/luuper";
 
 export function Hero() {
   return (
@@ -17,23 +18,26 @@ export function Hero() {
       </div>
 
       <div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-7 text-center">
+        <Luuper size={120} className="drop-shadow-xl sm:size-36" />
+
         <Badge variant="secondary" className="gap-1.5">
           <Sparkles className="size-3" />
-          Autonomous agents · Coming soon
+          Mini agents for your defi · Coming soon
         </Badge>
 
         <h1 className="bg-gradient-to-b from-foreground to-foreground/60 bg-clip-text font-heading text-7xl font-semibold tracking-tight text-balance text-transparent sm:text-8xl">
-          luuup
+          luuprs
         </h1>
 
         <p className="text-xl font-medium text-balance sm:text-2xl">
-          Agents that run your defi for you.
+          Deploy mini agents for your defi tasks.
         </p>
 
         <p className="max-w-xl text-base text-muted-foreground text-balance sm:text-lg">
-          Set the condition, grant scoped access, and deploy an agent that
-          watches your positions and acts the moment it matters. No repeated
-          sign-offs, no missed windows, on whatever chain you already use.
+          Set the condition, grant scoped access, and deploy a luuper that
+          watches your positions and acts the moment it matters. Build workflows
+          with chained actions across the chains you already use. No repeated
+          sign-offs, no missed windows.
         </p>
       </div>
     </section>
